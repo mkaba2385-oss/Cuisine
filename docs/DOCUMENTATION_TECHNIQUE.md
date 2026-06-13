@@ -189,3 +189,122 @@ suivantes, construites sur ce squelette.
 
 ---
 
+## Étape 2 — Modèle de données (modèles SQLAlchemy + migration)
+
+### 2.0 Objectif de l'étape
+
+Traduire le modèle de données du cadrage en **modèles SQLAlchemy** (classes Python
+= tables SQL), définir correctement leurs **relations**, puis créer et appliquer
+une **migration Alembic** pour matérialiser ces tables dans PostgreSQL.
+
+### 2.1 Organisation des fichiers
+
+On crée un **package** `backend/app/models/` avec un fichier par entité :
+
+```
+backend/app/models/
+├── __init__.py        # importe tous les modèles (les enregistre sur Base.metadata)
+├── user.py            # User
+├── meal.py            # Meal
+├── registration.py    # Registration (table d'association User <-> Meal)
+├── message.py         # Message
+└── rating.py          # Rating
+```
+
+**Pourquoi un package plutôt qu'un seul fichier ?** Chaque entité est isolée et
+lisible ; on ajoutera facilement d'autres modèles plus tard. Le fichier
+`__init__.py` ré-exporte tout : il suffit d'`import app.models` pour qu'Alembic
+« voie » toutes les tables (ligne ajoutée dans `alembic/env.py`).
+
+### 2.2 Les 5 entités et leurs champs
+
+| Entité | Champs principaux | Rôle |
+|---|---|---|
+| **User** | `id`, `nom`, `email` (unique), `hashed_password`, `contraintes_alimentaires`, `latitude`, `longitude` | Un utilisateur (cuisinier et/ou convive). |
+| **Meal** | `id`, `titre`, `description`, `date_heure`, `latitude`, `longitude`, `prix_par_personne`, `nombre_max_convives`, `allergenes`, `regimes_compatibles`, `cuisinier_id` (FK→User) | Un repas proposé par un cuisinier. |
+| **Registration** | `id`, `convive_id` (FK→User), `repas_id` (FK→Meal), `statut` | Inscription d'un convive à un repas (table d'association). |
+| **Message** | `id`, `contenu`, `horodatage`, `auteur_id` (FK→User), `repas_id` (FK→Meal) | Message du chat de groupe d'un repas. |
+| **Rating** | `id`, `valeur`, `commentaire`, `noteur_id` (FK→User), `note_id` (FK→User), `repas_id` (FK→Meal) | Note d'un utilisateur par un autre, après un repas. |
+
+### 2.3 Les relations (le cœur de l'étape)
+
+- Un **User** propose plusieurs **Meals** → `User.meals_cuisines` ⇄ `Meal.cuisinier`.
+- Un **Meal** a plusieurs **Registrations** → `Meal.inscriptions` ⇄ `Registration.repas`.
+- Un **User** a plusieurs **Registrations** → `User.inscriptions` ⇄ `Registration.convive`.
+- Un **Meal** a plusieurs **Messages** → `Meal.messages` ⇄ `Message.repas`.
+- Un **User** écrit plusieurs **Messages** → `User.messages` ⇄ `Message.auteur`.
+- Un **Rating** relie **deux Users** (noteur / noté) dans le contexte d'un **Meal**.
+
+`back_populates` rend chaque relation **bidirectionnelle** (on peut naviguer dans
+les deux sens : `repas.cuisinier` et `cuisinier.meals_cuisines`).
+
+### 2.4 Choix techniques importants (à savoir expliquer)
+
+- **`ARRAY(String)` (PostgreSQL)** pour `contraintes_alimentaires`, `allergenes`,
+  `regimes_compatibles` : un champ peut contenir **plusieurs valeurs** (colonne
+  tableau native de PostgreSQL), plutôt qu'un texte à parser à la main.
+- **`Numeric(10, 2)`** pour le prix : type **décimal exact** adapté à de l'argent
+  (les `float` introduiraient des erreurs d'arrondi).
+- **`DateTime(timezone=True)`** : on stocke les dates **avec fuseau horaire**.
+- **`UniqueConstraint(convive_id, repas_id)`** sur Registration : un convive ne
+  peut **pas s'inscrire deux fois** au même repas (intégrité garantie par la base).
+- **`CheckConstraint(valeur entre 1 et 5)`** sur Rating : une note **hors plage est
+  rejetée** par la base, pas seulement par le code.
+- **`foreign_keys=...`** sur Rating : comme il y a **deux** clés étrangères vers
+  `users` (noteur et noté), on précise explicitement laquelle correspond à quelle
+  relation, sinon SQLAlchemy ne peut pas deviner.
+- **`cascade="all, delete-orphan"`** : supprimer un parent (ex. un repas) supprime
+  automatiquement ses enfants liés (inscriptions, messages, notes) côté ORM.
+- **`server_default=func.now()`** sur `Message.horodatage` : la **base** met l'heure
+  automatiquement à l'insertion.
+
+### 2.5 Migration Alembic — comment elle a été créée
+
+```bash
+# 1) Générer automatiquement la migration à partir des modèles
+docker compose exec backend alembic revision --autogenerate \
+  -m "creation des tables initiales (users, meals, registrations, messages, ratings)"
+
+# 2) Appliquer la migration à la base
+docker compose exec backend alembic upgrade head
+```
+
+L'**autogénération** compare l'état des modèles Python avec l'état réel de la base,
+et écrit le fichier de migration correspondant dans `backend/alembic/versions/`.
+> Bonne pratique : **toujours relire** le fichier généré avant de l'appliquer.
+
+### 2.6 Vérifier que les tables sont bien créées
+
+```bash
+# Lister les tables
+docker compose exec db psql -U cuisine -d cuisine_ensemble -c "\dt"
+
+# Voir le détail d'une table (colonnes, index, clés étrangères, contraintes)
+docker compose exec db psql -U cuisine -d cuisine_ensemble -c "\d meals"
+docker compose exec db psql -U cuisine -d cuisine_ensemble -c "\d ratings"
+
+# Voir quelle migration est appliquée
+docker compose exec db psql -U cuisine -d cuisine_ensemble -c "SELECT * FROM alembic_version;"
+```
+
+**Résultat constaté lors de la validation :**
+- 5 tables métier créées (`users`, `meals`, `registrations`, `messages`, `ratings`)
+  + la table technique `alembic_version`.
+- `meals` : `prix_par_personne` en `numeric(10,2)`, colonnes `character varying[]`
+  (les tableaux), FK `cuisinier_id → users(id)`, et est référencée par messages /
+  ratings / registrations.
+- `ratings` : `CHECK (valeur >= 1 AND valeur <= 5)` + 3 clés étrangères
+  (noteur→users, noté→users, repas→meals).
+- Un test ORM (création cuisinier + repas + inscription puis lecture via les
+  relations) confirme que les relations **bidirectionnelles** fonctionnent.
+
+### 2.7 Annuler / rejouer une migration (utile à connaître)
+
+```bash
+docker compose exec backend alembic downgrade -1   # revenir une étape en arrière
+docker compose exec backend alembic upgrade head   # re-appliquer jusqu'à la dernière
+docker compose exec backend alembic history        # historique des migrations
+```
+
+---
+
