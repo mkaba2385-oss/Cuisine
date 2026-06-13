@@ -715,3 +715,88 @@ frontend/src/
 
 ---
 
+## Étape 7 — Chat en temps réel (WebSockets FastAPI)
+
+### 7.0 Objectif de l'étape
+
+Permettre aux participants d'un repas (cuisinier + convives inscrits) d'échanger
+des messages **en temps réel**, avec **persistance** en base, **historique** au
+chargement, et **accès restreint** aux seuls participants.
+
+### 7.1 Pourquoi WebSocket plutôt que REST classique ?
+
+Une API REST fonctionne en « question/réponse » : le client demande, le serveur
+répond. Pour un chat, il faudrait redemander en boucle (« polling »). Le
+**WebSocket** ouvre une connexion **permanente** : le serveur peut **pousser** un
+nouveau message instantanément à tous les participants connectés. FastAPI gère les
+WebSockets nativement (via `uvicorn[standard]`), sans dépendance supplémentaire.
+
+### 7.2 Fichiers créés / modifiés
+
+```
+backend/app/
+├── schemas/message.py        # (nouveau) schéma MessageRead (+ auteur)
+├── routers/chat.py           # (nouveau) WebSocket + historique REST + room manager
+└── main.py                   # (modifié) enregistre le routeur chat
+
+frontend/src/
+├── components/Chat.jsx        # (nouveau) interface de chat temps réel
+└── pages/MealDetail.jsx       # (modifié) affiche le chat (participants seulement)
+```
+
+### 7.3 Fonctionnement côté backend
+
+- **`ConnectionManager`** : garde en mémoire les connexions actives **regroupées par
+  repas** (une « salle » / room par `meal_id`). À la réception d'un message, il le
+  **diffuse** (`broadcast`) à tous les sockets de cette salle.
+- **Route WebSocket** `/ws/meals/{meal_id}/chat` :
+  1. **authentifie** l'utilisateur via le jeton passé en paramètre d'URL
+     (`?token=...`) — voir encadré ci-dessous ;
+  2. vérifie qu'il est **participant** (cuisinier ou convive inscrit), sinon ferme
+     la connexion (refus) ;
+  3. à chaque message reçu : **persiste** dans la table `Message`, puis **diffuse**
+     à tous les participants connectés.
+- **Route REST** `/meals/{meal_id}/messages` : renvoie l'**historique** (participants
+  seulement, sinon 403).
+
+> **Authentification WebSocket** : l'API WebSocket du navigateur ne permet pas
+> d'envoyer un en-tête `Authorization`. On transmet donc le JWT en **paramètre
+> d'URL** (`?token=...`), validé exactement comme pour les routes REST. Le contrôle
+> « participant » est fait **avant** d'accepter la connexion.
+
+### 7.4 Fonctionnement côté frontend
+
+- À l'ouverture du détail d'un repas (si on est participant) : on **charge
+  l'historique** (REST) puis on **ouvre le WebSocket**.
+- Les nouveaux messages arrivent via `ws.onmessage` et s'affichent **en direct**.
+- À l'envoi, on **n'ajoute pas** le message localement : il revient par la diffusion
+  serveur (et un **anti-doublon par `id`** évite tout affichage en double).
+- Le chat n'est rendu que pour les **participants** (cuisinier ou convive inscrit).
+
+### 7.5 Tester avec deux utilisateurs (navigateur)
+
+1. **Deux navigateurs** (ou une fenêtre normale + une fenêtre privée).
+2. Fenêtre A : se connecter en tant qu'**Alice**, créer un repas.
+3. Fenêtre B : se connecter en tant que **Bob**, ouvrir ce repas, cliquer
+   **S'inscrire** (Bob devient participant).
+4. Dans les deux fenêtres, ouvrir le détail du repas : le **chat** apparaît.
+5. Écrire un message dans une fenêtre → il apparaît **instantanément** dans l'autre.
+6. Recharger une page → l'**historique** se recharge.
+7. Un **3e utilisateur non inscrit** n'a pas le chat (et le serveur refuse sa
+   connexion WebSocket / sa requête d'historique).
+
+### 7.6 Résultats constatés lors de la validation
+
+Test automatisé à deux clients WebSocket (Alice cuisinier, Bob convive) :
+
+- **Temps réel** : Alice et Bob reçoivent **les deux** messages en direct. ✅
+- **Persistance** : les 4 messages échangés sont bien enregistrés en base. ✅
+- **Historique** : la route REST les renvoie dans l'ordre chronologique. ✅
+- **Restriction** : un non-participant (Carol) est **refusé** — `403` sur l'historique
+  REST et **handshake WebSocket rejeté** ; un **jeton invalide** est aussi rejeté. ✅
+
+> Aucune difficulté bloquante rencontrée sur les WebSockets : le **plan B (polling)**
+> documenté dans le cadrage n'a pas été nécessaire.
+
+---
+
