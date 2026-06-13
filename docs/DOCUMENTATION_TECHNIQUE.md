@@ -1004,3 +1004,81 @@ docker compose exec backend python seed.py
 **À savoir** : le script **remet à zéro** les données métier avant d'insérer (il est
 donc **idempotent** : on peut le relancer sans créer de doublons). À réserver au
 développement.
+
+---
+
+## Versioning — Créer un dépôt GitHub et pousser le projet
+
+Le projet est suivi avec **Git** (historique commit par commit). Cette section
+explique comment publier ce dépôt local sur **GitHub** pour le sauvegarder, le
+partager et le présenter.
+
+### 1. Créer le dépôt vide sur GitHub
+
+1. Se connecter sur **https://github.com**.
+2. Cliquer sur **New** (ou **+ → New repository**).
+3. **Repository name** : par exemple `cuisine-ensemble`.
+4. Choisir **Private** (recommandé pour un projet scolaire) ou **Public**.
+5. **Important** : ne **rien** cocher (pas de README, .gitignore ni licence) — le
+   projet existe déjà en local, on veut un dépôt **vide** pour éviter les conflits.
+6. Cliquer **Create repository**. GitHub affiche alors l'URL du dépôt, par ex. :
+   `https://github.com/<utilisateur>/cuisine-ensemble.git`.
+
+### 2. S'authentifier auprès de GitHub
+
+GitHub n'accepte plus le mot de passe classique pour pousser. Deux options :
+
+- **HTTPS + jeton (le plus simple pour débuter)** : créer un **Personal Access
+  Token** sur GitHub → *Settings → Developer settings → Personal access tokens →
+  Tokens (classic) → Generate new token*, en cochant la portée **`repo`**. Ce jeton
+  servira de **mot de passe** au moment du `git push`. (À garder secret.)
+- **SSH (plus pratique à la longue)** : générer une clé avec
+  `ssh-keygen -t ed25519 -C "mkaba2385@gmail.com"`, puis ajouter le contenu de
+  `~/.ssh/id_ed25519.pub` dans *GitHub → Settings → SSH and GPG keys*. L'URL du
+  dépôt devient alors `git@github.com:<utilisateur>/cuisine-ensemble.git`.
+
+### 3. Lier le dépôt local et pousser
+
+Depuis le dossier `cuisine/` :
+
+```bash
+# Associer le dépôt distant (remplacer <utilisateur>)
+git remote add origin https://github.com/<utilisateur>/cuisine-ensemble.git
+
+# S'assurer que la branche s'appelle bien "main"
+git branch -M main
+
+# Premier envoi (push) de tout l'historique
+git push -u origin main
+```
+
+En HTTPS, Git demande l'**identifiant** (nom d'utilisateur GitHub) et le **mot de
+passe** (= le **jeton** créé à l'étape 2).
+
+### 4. Envois suivants
+
+Après chaque nouvelle série de modifications :
+
+```bash
+git add .
+git commit -m "Description du changement"
+git push
+```
+
+### 5. Cas particulier de cette machine (Git non installé en local)
+
+Sur la machine de développement, Git n'est pas installé : on l'utilise **via
+Docker** (image `alpine/git`), sous l'identité de l'utilisateur. La commande de
+push équivalente, en plaçant le jeton dans l'URL (à ne **pas** committer) :
+
+```bash
+docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp \
+  -e GIT_AUTHOR_NAME="Moussa Kaba" -e GIT_AUTHOR_EMAIL="mkaba2385@gmail.com" \
+  -e GIT_COMMITTER_NAME="Moussa Kaba" -e GIT_COMMITTER_EMAIL="mkaba2385@gmail.com" \
+  -v "$PWD:/git" -w /git alpine/git -c safe.directory=/git \
+  push https://<jeton>@github.com/<utilisateur>/cuisine-ensemble.git main
+```
+
+> Pour installer Git nativement (recommandé à terme) :
+> `sudo apt install git -y` (saisir son mot de passe), puis utiliser les commandes
+> `git` standard des sections 3 et 4.
