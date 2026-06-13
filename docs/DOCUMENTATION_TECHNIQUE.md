@@ -984,3 +984,23 @@ d'accueil »** ; l'app s'installe avec son icône et s'ouvre en plein écran.
 
 ---
 
+## Outil — Script de peuplement (seed)
+
+Pour tester l'application sans tout saisir à la main, `backend/seed.py` remplit la
+base avec un jeu de données réaliste.
+
+**Lancement** (la stack doit tourner) :
+```bash
+docker compose exec backend python seed.py
+```
+
+**Contenu créé** :
+- **6 utilisateurs** (mot de passe commun : `password123`) — `alice@demo.fr`,
+  `bob@demo.fr`, `carla@demo.fr`, `david@demo.fr`, `emma@demo.fr`, `farid@demo.fr` ;
+- **6 repas** aux **coordonnées variées** (Paris, Lyon, Marseille, Bordeaux), dont
+  un repas **passé** (« Soirée raclette ») pour tester la **notation** ;
+- **9 inscriptions** et **6 messages** de chat.
+
+**À savoir** : le script **remet à zéro** les données métier avant d'insérer (il est
+donc **idempotent** : on peut le relancer sans créer de doublons). À réserver au
+développement.
