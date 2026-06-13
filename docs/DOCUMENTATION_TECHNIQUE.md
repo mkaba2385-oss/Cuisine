@@ -407,3 +407,120 @@ et reste dans le `.env` **non versionné**.
 
 ---
 
+## Étape 4 — Cœur métier (repas, inscriptions, répartition des coûts)
+
+### 4.0 Objectif de l'étape
+
+Implémenter les routes REST **protégées par JWT** du cœur de l'application :
+gestion des repas (CRUD), inscriptions des convives (avec cas limites) et calcul
+de la **répartition des coûts** (sans paiement réel).
+
+### 4.1 Fichiers créés / modifiés
+
+```
+backend/app/
+├── schemas/meal.py          # (nouveau) schémas repas, inscription, répartition
+├── routers/meals.py         # (nouveau) routes repas + inscriptions + calcul
+└── main.py                  # (modifié) enregistre le routeur meals
+```
+
+### 4.2 Les routes (toutes protégées par JWT)
+
+| Méthode | Route | Rôle | Réservé au cuisinier ? |
+|---|---|---|---|
+| POST | `/meals` | Créer un repas (l'auteur devient cuisinier) | — |
+| GET | `/meals` | Lister les repas | — |
+| GET | `/meals/{id}` | Détail + **répartition** + convives | — |
+| PUT | `/meals/{id}` | Modifier un repas | **oui** (sinon 403) |
+| DELETE | `/meals/{id}` | Supprimer un repas | **oui** (sinon 403) |
+| POST | `/meals/{id}/register` | S'inscrire comme convive | — |
+| DELETE | `/meals/{id}/register` | Se désinscrire | — |
+| GET | `/meals/{id}/registrations` | Lister les convives | — |
+
+### 4.3 Le calcul de répartition des coûts
+
+Renvoyé dans le détail du repas (`GET /meals/{id}`), recalculé **à la volée** à
+chaque appel (donc toujours à jour selon les inscriptions du moment) :
+
+```json
+"repartition": {
+  "prix_par_personne": 12.5,
+  "nombre_inscrits": 2,
+  "places_restantes": 0,
+  "cout_total": 25.0,
+  "contribution_par_convive": 12.5
+}
+```
+
+**Règle retenue** (à expliquer en soutenance) :
+- chaque convive contribue à hauteur du **prix par personne** fixé par le cuisinier
+  (`contribution_par_convive = prix_par_personne`) ;
+- le **coût total** collecté = `prix_par_personne × nombre_inscrits` ; il évolue
+  donc **en fonction du nombre d'inscrits actuels**.
+
+> **Important** : conformément au périmètre, **aucun paiement réel** n'est effectué.
+> On calcule et on **affiche** seulement les montants ; le règlement se fait hors
+> plateforme.
+
+### 4.4 Cas limites gérés (le point clé de cette étape)
+
+| Situation | Réponse |
+|---|---|
+| Inscription à un repas complet | **409** « Ce repas est complet » |
+| Double inscription au même repas | **409** « Vous êtes déjà inscrit à ce repas » |
+| Cuisinier qui s'inscrit à son propre repas | **400** |
+| Désinscription alors qu'on n'est pas inscrit | **404** |
+| Modifier / supprimer le repas d'un **autre** utilisateur | **403** |
+| Repas inexistant | **404** |
+| Réduire `nombre_max_convives` sous le nombre d'inscrits | **400** |
+| Accès sans jeton JWT | **401** |
+
+Concrètement : on **ne peut agir que sur ses propres repas** (vérification
+`meal.cuisinier_id == current_user.id`), et l'intégrité des inscriptions est
+protégée à la fois côté code et par la contrainte d'unicité en base (étape 2).
+
+### 4.5 Tester chaque route
+
+> L'API tourne (`docker compose up -d`). Exemple de scénario complet :
+
+```bash
+BASE=http://localhost:8000
+
+# Créer 2 comptes (cuisinier + convive) et récupérer leurs tokens
+curl -X POST $BASE/auth/register -H "Content-Type: application/json" \
+  -d '{"nom":"Alice","email":"alice@m.fr","password":"password123"}'
+curl -X POST $BASE/auth/register -H "Content-Type: application/json" \
+  -d '{"nom":"Bob","email":"bob@m.fr","password":"password123"}'
+ALICE=$(curl -s -X POST $BASE/auth/login -H "Content-Type: application/json" \
+  -d '{"email":"alice@m.fr","password":"password123"}' | python3 -c "import sys,json;print(json.load(sys.stdin)['access_token'])")
+BOB=$(curl -s -X POST $BASE/auth/login -H "Content-Type: application/json" \
+  -d '{"email":"bob@m.fr","password":"password123"}' | python3 -c "import sys,json;print(json.load(sys.stdin)['access_token'])")
+
+# Alice crée un repas (max 2 convives)
+MID=$(curl -s -X POST $BASE/meals -H "Authorization: Bearer $ALICE" -H "Content-Type: application/json" \
+  -d '{"titre":"Couscous","date_heure":"2026-07-01T19:30:00Z","latitude":48.85,"longitude":2.35,"prix_par_personne":12.5,"nombre_max_convives":2}' \
+  | python3 -c "import sys,json;print(json.load(sys.stdin)['id'])")
+
+# Bob s'inscrit, puis on regarde la répartition
+curl -X POST $BASE/meals/$MID/register -H "Authorization: Bearer $BOB"
+curl $BASE/meals/$MID -H "Authorization: Bearer $ALICE"      # voir "repartition"
+
+# Lister les convives
+curl $BASE/meals/$MID/registrations -H "Authorization: Bearer $ALICE"
+
+# Bob se désinscrit
+curl -X DELETE $BASE/meals/$MID/register -H "Authorization: Bearer $BOB"
+```
+
+### 4.6 Résultats constatés lors de la validation
+
+- Création / liste / détail / modification / suppression : **OK**.
+- Inscription, désinscription, liste des convives : **OK**.
+- **Répartition correcte** : 1 inscrit → `cout_total` 12.5 ; 2 inscrits → 25.0 ;
+  après changement de prix à 15 → 30.0.
+- **Tous les cas limites** du tableau 4.4 renvoient le bon code (409 / 400 / 403 /
+  404 / 401), vérifiés un par un.
+- Données de test supprimées après vérification.
+
+---
+
