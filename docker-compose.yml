@@ -1,0 +1,74 @@
+# Orchestration locale de CuisineEnsemble.
+# Une seule commande (docker compose up) lance la base ET le backend ensemble.
+
+services:
+  # --- Base de données PostgreSQL ---
+  db:
+    image: postgres:16-alpine        # Image officielle PostgreSQL (légère, "alpine")
+    container_name: cuisine_db
+    restart: unless-stopped
+    environment:
+      # Ces variables sont lues depuis le fichier .env (jamais en dur ici).
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      # Persistance des données : la base survit à l'arrêt des conteneurs.
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"                  # Accès à la base depuis la machine hôte (debug)
+    healthcheck:
+      # Le backend attendra que ce test passe avant de démarrer (voir depends_on).
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # --- Backend FastAPI ---
+  backend:
+    build: ./backend                 # Construit l'image à partir de backend/Dockerfile
+    container_name: cuisine_backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy   # Démarre seulement quand la base est prête
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_HOST: db              # Le backend joint la base par le nom de service "db"
+      POSTGRES_PORT: 5432
+      # Paramètres JWT (valeurs lues depuis le .env via substitution).
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY}
+      JWT_ALGORITHM: ${JWT_ALGORITHM}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES}
+      # Origines autorisées à appeler l'API (frontend). Défaut si absent du .env.
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
+    ports:
+      - "8000:8000"                  # API accessible sur http://localhost:8000
+    volumes:
+      # Monte le code local dans le conteneur : combiné à --reload, le serveur
+      # se recharge automatiquement à chaque modification (confort de développement).
+      - ./backend:/app
+    # Surcharge la commande de l'image pour activer le rechargement à chaud.
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+  # --- Frontend React (Vite) ---
+  frontend:
+    build: ./frontend
+    container_name: cuisine_frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      # URL de l'API appelée par le navigateur (valeur par défaut si absente du .env).
+      VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
+    ports:
+      - "5173:5173"                  # Frontend accessible sur http://localhost:5173
+    volumes:
+      - ./frontend:/app              # Code monté pour le rechargement à chaud
+      - /app/node_modules            # Volume anonyme : préserve les node_modules du conteneur
+
+# Volume nommé pour la persistance des données PostgreSQL.
+volumes:
+  postgres_data:

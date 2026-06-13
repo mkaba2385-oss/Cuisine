@@ -1,0 +1,40 @@
+# --- .gitignore adapté à un projet Python / FastAPI / Docker ---
+
+# Secrets et configuration locale (NE JAMAIS versionner)
+.env
+
+# Octet-code et caches Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Environnements virtuels
+.venv/
+venv/
+env/
+ENV/
+
+# Outils de test / couverture
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Distribution / build
+build/
+dist/
+*.egg-info/
+
+# Node / frontend
+node_modules/
+frontend/dist/
+frontend/dev-dist/
+frontend/.env
+
+# Fichiers d'éditeurs / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store

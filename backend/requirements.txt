@@ -1,0 +1,14 @@
+# --- Dépendances Python du backend CuisineEnsemble (étape 1 : squelette) ---
+# Versions épinglées pour garantir une installation reproductible.
+
+fastapi==0.115.6            # Framework web/API (asynchrone, doc Swagger auto)
+uvicorn[standard]==0.34.0   # Serveur ASGI qui exécute l'application FastAPI
+SQLAlchemy==2.0.36          # ORM : pont entre objets Python et tables SQL
+alembic==1.14.0             # Migrations de schéma de base de données
+psycopg2-binary==2.9.10     # Pilote (driver) PostgreSQL pour Python
+pydantic-settings==2.7.0    # Chargement/validation de la config via variables d'env
+
+# --- Authentification (étape 3) ---
+bcrypt==4.2.1               # Hachage sécurisé des mots de passe
+PyJWT==2.10.1              # Création / vérification des jetons JWT
+email-validator==2.2.0     # Validation des adresses email (type EmailStr de Pydantic)
