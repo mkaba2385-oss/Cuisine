@@ -894,3 +894,93 @@ Dave non-participant) :
 
 ---
 
+## Étape 9 — Qualité, sécurité (OWASP) et PWA
+
+### 9.0 Objectif de l'étape
+
+Renforcer et **auditer** la sécurité (validation, protection des routes, fuites,
+mots de passe, jetons, en-têtes, CORS, HTTPS), puis rendre l'application
+**installable** (PWA).
+
+### 9.1 Audit de sécurité réalisé
+
+| Vérification | Résultat |
+|---|---|
+| **Protection des routes** | Seules `/auth/register` et `/auth/login` sont publiques ; **toutes** les autres exigent un JWT valide. ✅ |
+| **Validation des entrées** | Assurée par **Pydantic** (types, email, longueurs, note 1–5) → erreurs **422** avant la logique métier. ✅ |
+| **Pas de fuite de données** | `hashed_password` n'apparaît dans **aucun** schéma de sortie ; les réponses n'exposent que des données publiques (nom, réputation…). ✅ |
+| **Mots de passe** | Hachés avec **bcrypt** (sel aléatoire), jamais en clair ; le hash reste cantonné à `security.py` / `models` / `auth.py`. ✅ |
+| **Jetons JWT** | Champ `exp` présent → un **jeton expiré est refusé (401)** ; un **jeton mal signé est refusé (401)** ; clé secrète **depuis l'environnement**, jamais en dur. ✅ |
+| **Injections SQL** | Évitées par l'**ORM** SQLAlchemy (requêtes paramétrées). ✅ |
+| **Énumération de comptes** | Connexion : message identique que l'email existe ou non. ✅ |
+
+> Tests rejoués : forge d'un jeton **expiré** et d'un jeton **mal signé** → les deux
+> renvoient **401** sur `/auth/me`.
+
+### 9.2 En-têtes de sécurité (OWASP)
+
+Un middleware (`main.py`) ajoute à **chaque réponse** :
+
+| En-tête | Protège contre |
+|---|---|
+| `X-Content-Type-Options: nosniff` | interprétation hasardeuse du type de contenu (MIME sniffing) |
+| `X-Frame-Options: DENY` | inclusion dans une iframe (clickjacking) |
+| `Referrer-Policy: no-referrer` | fuite de l'URL de provenance |
+| `Permissions-Policy: …` | usage non désiré de la géoloc / micro / caméra |
+
+### 9.3 CORS
+
+CORS est **restreint** : origines limitées à celles du frontend (variable
+`CORS_ORIGINS`), méthodes et en-têtes **explicites** (`Authorization`,
+`Content-Type`). L'authentification se faisant par **jeton Bearer** (pas de
+cookie), `allow_credentials` est à **False**.
+
+### 9.4 HTTPS en production (reverse proxy)
+
+En développement on travaille en **HTTP sur `localhost`** (cas autorisé). En
+production, on place un **reverse proxy** (ex. **NGINX**) **devant** le frontend et
+l'API : il **termine le TLS** (HTTPS) à un seul endroit et relaie en interne.
+
+- Certificats : gratuits via **Let's Encrypt** (certbot).
+- Le proxy ajoute l'en-tête **HSTS** (`Strict-Transport-Security`), qui n'a de sens
+  que derrière HTTPS.
+- Il doit gérer la **montée en WebSocket** (`Upgrade`/`Connection`) pour le chat.
+
+Exemple complet et commenté : **`deploy/nginx.https.example.conf`**.
+
+### 9.5 PWA (Progressive Web App)
+
+On utilise **`vite-plugin-pwa`** (solution standard) qui génère le **manifeste** et
+un **service worker** (via Workbox), et injecte automatiquement son enregistrement.
+
+- **Manifeste** (`/manifest.webmanifest`) : `name`, `short_name`, `start_url`,
+  `display: standalone` (s'ouvre comme une app, sans barre d'URL), `theme_color`,
+  et **icônes 192/512** (+ une icône `maskable` pour Android, + `apple-touch-icon`
+  pour iOS).
+- **Service worker** : met en cache les ressources (précache) → l'app se lance
+  vite et reste utilisable dans de mauvaises conditions réseau. Activé aussi en dev
+  (`devOptions.enabled`) pour faciliter la vérification.
+- **Icônes** : générées en PNG (192, 512, 180).
+
+### 9.6 Vérifier l'installabilité de la PWA
+
+**Dans le navigateur (Chrome/Edge, sur http://localhost:5173) :**
+1. Ouvrir les **DevTools** → onglet **Application**.
+2. **Manifest** : le nom, les couleurs et les icônes s'affichent sans erreur.
+3. **Service Workers** : un service worker est **activé** (status *activated*).
+4. Un bouton/icône **« Installer »** apparaît dans la barre d'adresse (ou menu
+   ⋮ → « Installer CuisineEnsemble »).
+5. **Lighthouse** → catégorie *PWA* : critère **« Installable »** vérifié.
+
+**Sur mobile (Android/Chrome) :** ouvrir l'URL → menu ⋮ → **« Ajouter à l'écran
+d'accueil »** ; l'app s'installe avec son icône et s'ouvre en plein écran.
+
+### 9.7 Résultats constatés lors de la validation
+
+- Audit sécurité : routes protégées, aucune fuite de hash, jeton expiré/mal signé
+  rejeté (401), en-têtes de sécurité présents, CORS restreint. ✅
+- PWA : manifeste valide servi, icônes en **200**, **service worker** enregistré
+  (dev) et **`sw.js` + précache** générés au build de production. ✅
+
+---
+
