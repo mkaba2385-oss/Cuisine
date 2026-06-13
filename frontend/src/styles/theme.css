@@ -227,6 +227,31 @@ a:hover { text-decoration: underline; }
   box-shadow: 0 8px 20px rgba(234, 88, 12, .35);
 }
 
+/* ============================== Filtre segmenté ========================== */
+.ce-segmented {
+  display: inline-flex; gap: .15rem;
+  background: #fff; border: 1px solid var(--ce-border);
+  border-radius: 999px; padding: .25rem; box-shadow: var(--ce-shadow-sm);
+}
+.ce-seg {
+  border: none; background: transparent; color: var(--ce-muted);
+  font-weight: 600; font-size: .92rem;
+  padding: .45rem 1rem; border-radius: 999px;
+  display: inline-flex; align-items: center; gap: .45rem;
+  transition: color .15s, background .15s;
+}
+.ce-seg:hover { color: var(--ce-ink); }
+.ce-seg.active {
+  background: linear-gradient(135deg, #fb7a3c, var(--ce-primary));
+  color: #fff; box-shadow: 0 4px 12px rgba(234, 88, 12, .28);
+}
+.ce-seg-count {
+  font-size: .72rem; line-height: 1;
+  background: rgba(20, 24, 40, .08); color: inherit;
+  border-radius: 999px; padding: .18rem .42rem;
+}
+.ce-seg.active .ce-seg-count { background: rgba(255, 255, 255, .28); }
+
 /* ============================== En-tête de page =========================== */
 .ce-page-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1.5rem; }
 .ce-page-head .ce-subtitle { color: var(--ce-muted); margin: .15rem 0 0; font-size: .95rem; }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import api from '../api/client.js'
 
@@ -6,11 +6,20 @@ import api from '../api/client.js'
 const PLATS = ['🍲', '🥘', '🍝', '🥗', '🍛', '🍜', '🫕', '🥙']
 const platEmoji = (id) => PLATS[id % PLATS.length]
 
-// Page liste des repas : récupère les repas depuis l'API et les affiche en cartes.
+// Définition des filtres et de leur critère d'appartenance.
+const FILTRES = [
+  { key: 'tous', label: 'Tous', match: () => true },
+  { key: 'mes', label: 'Mes repas', match: (m) => m.est_cuisinier || m.est_inscrit },
+  { key: 'dispo', label: 'Disponibles', match: (m) => !m.est_cuisinier && !m.est_inscrit && !m.complet },
+]
+
+// Page liste des repas : récupère les repas depuis l'API et les affiche en cartes,
+// avec un filtre Tous / Mes repas / Disponibles.
 export default function MealList() {
   const [meals, setMeals] = useState([])
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [filtre, setFiltre] = useState('tous')
 
   useEffect(() => {
     api.get('/meals')
@@ -18,6 +27,16 @@ export default function MealList() {
       .catch(() => setError('Impossible de charger les repas.'))
       .finally(() => setLoading(false))
   }, [])
+
+  // Nombre de repas par filtre (pour les compteurs des onglets).
+  const compte = useMemo(() => {
+    const c = {}
+    for (const f of FILTRES) c[f.key] = meals.filter(f.match).length
+    return c
+  }, [meals])
+
+  const critere = FILTRES.find((f) => f.key === filtre).match
+  const visibles = meals.filter(critere)
 
   if (loading) return <p className="text-muted">Chargement…</p>
 
@@ -32,6 +51,25 @@ export default function MealList() {
       </div>
 
       {error && <div className="alert alert-danger">{error}</div>}
+
+      {/* Filtre segmenté */}
+      {!error && meals.length > 0 && (
+        <div className="ce-segmented mb-4">
+          {FILTRES.map((f) => (
+            <button
+              key={f.key}
+              type="button"
+              className={`ce-seg ${filtre === f.key ? 'active' : ''}`}
+              onClick={() => setFiltre(f.key)}
+            >
+              {f.label}
+              <span className="ce-seg-count">{compte[f.key]}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Aucun repas du tout */}
       {meals.length === 0 && !error && (
         <div className="card text-center p-5">
           <div style={{ fontSize: '2.5rem' }}>🍽️</div>
@@ -41,8 +79,17 @@ export default function MealList() {
         </div>
       )}
 
+      {/* Aucun repas pour le filtre sélectionné */}
+      {meals.length > 0 && visibles.length === 0 && (
+        <div className="card text-center p-4 text-muted">
+          {filtre === 'mes'
+            ? "Vous ne participez à aucun repas pour l'instant."
+            : 'Aucun repas disponible à rejoindre pour le moment.'}
+        </div>
+      )}
+
       <div className="row g-4">
-        {meals.map((m) => (
+        {visibles.map((m) => (
           <div className="col-md-6 col-lg-4" key={m.id}>
             <Link to={`/meals/${m.id}`} className="text-decoration-none">
               <div className="card ce-meal-card h-100">
