@@ -308,3 +308,102 @@ docker compose exec backend alembic history        # historique des migrations
 
 ---
 
+## Étape 3 — Authentification (inscription, connexion JWT, route protégée)
+
+### 3.0 Objectif de l'étape
+
+Permettre à un utilisateur de **créer un compte**, de **se connecter** et
+d'accéder à des **routes protégées**, le tout de façon sécurisée :
+- mot de passe **haché** (bcrypt), jamais stocké en clair ;
+- authentification **sans session** (stateless) grâce à un **jeton JWT** ;
+- une **dépendance** FastAPI qui protège n'importe quelle route.
+
+### 3.1 Fichiers créés / modifiés
+
+```
+backend/app/
+├── security.py              # (nouveau) hachage bcrypt + création/lecture JWT
+├── dependencies.py          # (nouveau) get_current_user : protège les routes
+├── schemas/
+│   ├── __init__.py          # (nouveau)
+│   └── user.py              # (nouveau) schémas Pydantic (UserCreate, Token, ...)
+├── routers/
+│   ├── __init__.py          # (nouveau)
+│   └── auth.py              # (nouveau) routes /auth/register, /login, /me
+├── config.py                # (modifié) ajout des paramètres JWT
+└── main.py                  # (modifié) enregistre le routeur auth
+```
+
+Variables d'environnement ajoutées (`.env` / `.env.example` / `docker-compose.yml`) :
+`JWT_SECRET_KEY`, `JWT_ALGORITHM`, `ACCESS_TOKEN_EXPIRE_MINUTES`.
+
+### 3.2 Notions clés (à savoir expliquer)
+
+- **Hachage bcrypt** : on ne stocke jamais le mot de passe, mais une **empreinte**
+  irréversible. bcrypt ajoute un **sel** aléatoire (deux mots de passe identiques
+  donnent des hash différents) et est **volontairement lent** (résiste à la force
+  brute). En base, le hash commence par `$2b$` — vérifié lors de la validation.
+- **JWT (JSON Web Token)** : à la connexion, le serveur émet un **jeton signé** avec
+  la `JWT_SECRET_KEY`. Le client le renvoie dans l'en-tête
+  `Authorization: Bearer <token>`. Le serveur **vérifie la signature** et
+  l'**expiration** sans stocker de session → authentification **stateless**,
+  idéale pour une API + SPA React.
+- **Pydantic** : valide automatiquement les données entrantes (email correct,
+  longueur du mot de passe...). Une donnée invalide est rejetée avec un code **422**
+  avant même d'atteindre la logique métier.
+- **Schéma ≠ modèle** : `UserRead` (schéma de sortie) **n'expose jamais** le hash du
+  mot de passe, alors que le modèle `User` (table) le contient.
+- **Dépendance `get_current_user`** : injectée via `Depends(...)`, elle lit et
+  valide le jeton ; toute route qui la déclare devient **protégée**.
+
+### 3.3 Les routes
+
+| Méthode | Route | Protégée ? | Rôle |
+|---|---|---|---|
+| POST | `/auth/register` | non | Crée un compte (mot de passe haché). Renvoie le profil (201). |
+| POST | `/auth/login` | non | Vérifie les identifiants, renvoie un **jeton JWT**. |
+| GET | `/auth/me` | **oui** | Renvoie le profil de l'utilisateur connecté. |
+
+### 3.4 Tester le flux complet
+
+> L'API tourne (`docker compose up -d`). Doc interactive : `http://localhost:8000/docs`.
+
+```bash
+BASE=http://localhost:8000
+
+# 1) Inscription
+curl -X POST $BASE/auth/register -H "Content-Type: application/json" \
+  -d '{"nom":"Alice","email":"alice@cuisine.fr","password":"motdepasse123","contraintes_alimentaires":["végétarien"]}'
+
+# 2) Connexion -> récupérer le token
+TOKEN=$(curl -s -X POST $BASE/auth/login -H "Content-Type: application/json" \
+  -d '{"email":"alice@cuisine.fr","password":"motdepasse123"}' \
+  | python3 -c "import sys,json; print(json.load(sys.stdin)['access_token'])")
+
+# 3) Accès à la route protégée avec le token
+curl $BASE/auth/me -H "Authorization: Bearer $TOKEN"
+```
+
+### 3.5 Résultats constatés lors de la validation
+
+| Cas testé | Résultat attendu | Obtenu |
+|---|---|---|
+| Inscription valide | 201 + profil (sans hash) | ✅ |
+| Connexion valide | 200 + jeton JWT | ✅ |
+| `/auth/me` avec token valide | 200 + profil | ✅ |
+| `/auth/me` **sans** token | 401 refusé | ✅ |
+| `/auth/me` avec token bidon | 401 refusé | ✅ |
+| Inscription email déjà pris | 400 refusé | ✅ |
+| Connexion mauvais mot de passe | 401 refusé | ✅ |
+| Inscription email invalide | 422 (validation Pydantic) | ✅ |
+| Mot de passe en base | hash bcrypt `$2b$...`, jamais en clair | ✅ |
+
+### 3.6 Point de sécurité
+
+La connexion renvoie le **même message** que l'email existe ou non
+(« Email ou mot de passe incorrect ») : on ne révèle pas quels emails sont
+enregistrés. La `JWT_SECRET_KEY` est générée aléatoirement (`openssl rand -hex 32`)
+et reste dans le `.env` **non versionné**.
+
+---
+
