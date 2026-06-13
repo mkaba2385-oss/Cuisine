@@ -22,9 +22,11 @@ export default function Login() {
   }
 
   return (
-    <div className="row justify-content-center">
-      <div className="col-md-5">
-        <h2 className="mb-3">Connexion</h2>
+    <div className="ce-auth">
+      <div className="ce-auth-card">
+        <div className="ce-auth-logo">🍲</div>
+        <h2 className="text-center mb-1">Bon retour !</h2>
+        <p className="text-center text-muted mb-4">Connectez-vous pour rejoindre un repas.</p>
         {error && <div className="alert alert-danger">{error}</div>}
         <form onSubmit={handleSubmit}>
           <div className="mb-3">
@@ -39,7 +41,7 @@ export default function Login() {
           </div>
           <button className="btn btn-primary w-100" type="submit">Se connecter</button>
         </form>
-        <p className="mt-3">
+        <p className="mt-4 mb-0 text-center text-muted">
           Pas encore de compte ? <Link to="/register">Inscrivez-vous</Link>
         </p>
       </div>

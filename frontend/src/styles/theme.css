@@ -1,0 +1,228 @@
+/* =========================================================================
+   Thème CuisineEnsemble — habillage moderne et chaleureux par-dessus Bootstrap.
+   Importé APRÈS Bootstrap (dans main.jsx) pour surcharger ses styles.
+   ========================================================================= */
+
+:root {
+  /* --- Palette de marque --- */
+  --ce-primary: #ea580c;        /* orange chaleureux (cuisine) */
+  --ce-primary-dark: #c2410c;
+  --ce-primary-soft: #fff3ec;
+  --ce-accent: #0d9488;         /* teal "frais" pour les actions secondaires */
+  --ce-ink: #1b2030;            /* texte principal */
+  --ce-muted: #6b7280;          /* texte secondaire */
+  --ce-bg: #f4f5f7;             /* fond de page */
+  --ce-surface: #ffffff;        /* fond des cartes */
+  --ce-border: #e9ebf0;
+  --ce-shadow: 0 12px 34px rgba(20, 24, 40, .10);
+  --ce-shadow-sm: 0 2px 12px rgba(20, 24, 40, .06);
+
+  /* --- Surcharge des variables Bootstrap (recolore globalement l'app) --- */
+  --bs-body-font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  --bs-body-bg: var(--ce-bg);
+  --bs-body-color: var(--ce-ink);
+  --bs-border-color: var(--ce-border);
+  --bs-border-radius: .85rem;
+  --bs-border-radius-sm: .6rem;
+  --bs-border-radius-lg: 1.1rem;
+  --bs-link-color: var(--ce-primary);
+  --bs-link-hover-color: var(--ce-primary-dark);
+  /* Bootstrap colore les liens via la variante RGB : on la définit aussi. */
+  --bs-link-color-rgb: 234, 88, 12;
+  --bs-link-hover-color-rgb: 194, 65, 12;
+}
+
+body {
+  /* Léger halo coloré en haut de page pour un rendu plus vivant. */
+  background:
+    radial-gradient(1100px 460px at 100% -8%, #ffe9da 0%, rgba(255, 233, 218, 0) 60%),
+    var(--ce-bg);
+  min-height: 100vh;
+  letter-spacing: -0.011em;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Titres : police d'affichage Poppins. */
+h1, h2, h3, h4, h5, .navbar-brand {
+  font-family: 'Poppins', 'Inter', sans-serif;
+  font-weight: 600;
+  color: var(--ce-ink);
+}
+
+a { text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* =========================== Barre de navigation =========================== */
+.ce-navbar {
+  background: rgba(255, 255, 255, .82);
+  backdrop-filter: saturate(180%) blur(12px);
+  -webkit-backdrop-filter: saturate(180%) blur(12px);
+  border-bottom: 1px solid var(--ce-border);
+}
+.ce-navbar .navbar-brand {
+  font-weight: 700;
+  display: flex; align-items: center; gap: .55rem;
+  color: var(--ce-ink);
+}
+.ce-brand-badge {
+  width: 36px; height: 36px; border-radius: 11px;
+  background: linear-gradient(135deg, #ff8a4c, var(--ce-primary));
+  display: grid; place-items: center; font-size: 1.15rem;
+  box-shadow: 0 6px 16px rgba(234, 88, 12, .35);
+}
+.ce-navbar .nav-link {
+  color: var(--ce-muted);
+  font-weight: 500;
+  border-radius: .65rem;
+  padding: .4rem .85rem !important;
+  transition: color .15s, background .15s;
+}
+.ce-navbar .nav-link:hover,
+.ce-navbar .nav-link.active {
+  color: var(--ce-primary);
+  background: var(--ce-primary-soft);
+  text-decoration: none;
+}
+.ce-userchip {
+  display: inline-flex; align-items: center; gap: .5rem;
+  background: var(--ce-primary-soft);
+  border: 1px solid #fcdcc6;
+  color: var(--ce-primary-dark);
+  padding: .28rem .5rem .28rem .28rem;
+  border-radius: 999px; font-weight: 600; font-size: .9rem;
+}
+.ce-avatar {
+  width: 28px; height: 28px; border-radius: 50%;
+  background: linear-gradient(135deg, #ff8a4c, var(--ce-primary));
+  color: #fff; display: grid; place-items: center;
+  font-size: .85rem; font-weight: 700;
+}
+
+/* ================================ Boutons ================================= */
+.btn {
+  font-weight: 600;
+  border-radius: .7rem;
+  padding: .55rem 1.15rem;
+  transition: transform .08s ease, box-shadow .15s ease, background .15s ease, filter .15s;
+}
+.btn:active { transform: translateY(1px); }
+.btn-sm { padding: .4rem .8rem; border-radius: .6rem; }
+
+.btn-primary {
+  background: linear-gradient(135deg, #fb7a3c, var(--ce-primary));
+  border: none;
+  box-shadow: 0 8px 18px rgba(234, 88, 12, .26);
+}
+.btn-primary:hover, .btn-primary:focus {
+  background: linear-gradient(135deg, #f4713a, var(--ce-primary-dark));
+  box-shadow: 0 10px 22px rgba(234, 88, 12, .32);
+}
+.btn-primary:disabled { background: #f2bfa3; box-shadow: none; }
+
+.btn-success {
+  background: linear-gradient(135deg, #14b8a6, var(--ce-accent));
+  border: none;
+  box-shadow: 0 8px 18px rgba(13, 148, 136, .22);
+}
+.btn-success:hover { background: linear-gradient(135deg, #0fa596, #0b7d72); }
+
+.btn-outline-primary { color: var(--ce-primary); border-color: #f1c6aa; }
+.btn-outline-primary:hover { background: var(--ce-primary); border-color: var(--ce-primary); }
+
+.btn-warning { background: #fde68a; border: none; color: #92400e; }
+.btn-warning:hover { background: #fcd34d; color: #7c2d12; }
+
+.btn-danger { background: linear-gradient(135deg, #f87171, #ef4444); border: none; }
+.btn-link { color: var(--ce-primary); }
+
+/* ================================ Cartes ================================= */
+.card {
+  border: 1px solid var(--ce-border);
+  border-radius: var(--bs-border-radius-lg);
+  background: var(--ce-surface);
+  box-shadow: var(--ce-shadow-sm);
+}
+.card-header {
+  background: transparent;
+  border-bottom: 1px solid var(--ce-border);
+  font-weight: 600;
+  border-top-left-radius: var(--bs-border-radius-lg) !important;
+  border-top-right-radius: var(--bs-border-radius-lg) !important;
+}
+
+/* Carte repas (liste) : bandeau coloré + survol qui soulève la carte. */
+.ce-meal-card { transition: transform .18s ease, box-shadow .18s ease; overflow: hidden; }
+.ce-meal-card:hover { transform: translateY(-5px); box-shadow: var(--ce-shadow); }
+.ce-cover {
+  height: 84px;
+  background: linear-gradient(135deg, #ffd9c0 0%, #ffb38a 55%, #ff9a66 100%);
+  display: flex; align-items: flex-start; justify-content: flex-end;
+  padding: .6rem;
+}
+.ce-cover-emoji {
+  font-size: 2.1rem; line-height: 1;
+  position: absolute; left: 1rem; bottom: -18px;
+  filter: drop-shadow(0 4px 6px rgba(0,0,0,.15));
+}
+.ce-cover-wrap { position: relative; }
+.ce-price-pill {
+  background: rgba(255,255,255,.92); color: var(--ce-primary-dark);
+  font-weight: 700; font-size: .85rem;
+  padding: .25rem .6rem; border-radius: 999px;
+  box-shadow: var(--ce-shadow-sm);
+}
+
+/* ================================ Formulaires ============================= */
+.form-control, .form-select {
+  border-radius: .7rem;
+  border: 1px solid var(--ce-border);
+  padding: .6rem .85rem;
+  background: #fbfbfc;
+}
+.form-control:focus, .form-select:focus {
+  border-color: var(--ce-primary);
+  box-shadow: 0 0 0 .2rem rgba(234, 88, 12, .15);
+  background: #fff;
+}
+.form-label { font-weight: 600; font-size: .88rem; color: #374151; }
+.input-group .btn { border-radius: 0 .7rem .7rem 0; }
+
+/* ================================ Badges ================================== */
+.badge { font-weight: 600; border-radius: 999px; padding: .35em .7em; }
+.badge.bg-warning { background: var(--ce-primary-soft) !important; color: var(--ce-primary-dark) !important; border: 1px solid #fcd9c2; }
+.badge.bg-secondary { background: #eef0f4 !important; color: #6b7280 !important; }
+.badge.bg-danger { background: #fef2f2 !important; color: #dc2626 !important; border: 1px solid #fecaca; }
+.badge.bg-success { background: #ecfdf5 !important; color: #047857 !important; border: 1px solid #bbf7e3; }
+
+/* ================================ Alertes ================================= */
+.alert { border: none; border-radius: .85rem; }
+.alert-danger { background: #fef2f2; color: #b91c1c; }
+.alert-info { background: var(--ce-primary-soft); color: var(--ce-primary-dark); }
+
+/* ============================== Pages d'auth ============================== */
+.ce-auth { min-height: calc(100vh - 170px); display: grid; place-items: center; }
+.ce-auth-card {
+  width: 100%; max-width: 430px;
+  background: var(--ce-surface);
+  border: 1px solid var(--ce-border);
+  border-radius: 1.4rem;
+  box-shadow: var(--ce-shadow);
+  padding: 2.4rem;
+}
+.ce-auth-logo {
+  width: 52px; height: 52px; border-radius: 15px;
+  background: linear-gradient(135deg, #ff8a4c, var(--ce-primary));
+  display: grid; place-items: center; font-size: 1.6rem; margin: 0 auto 1rem;
+  box-shadow: 0 8px 20px rgba(234, 88, 12, .35);
+}
+
+/* ============================== En-tête de page =========================== */
+.ce-page-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1.5rem; }
+.ce-page-head .ce-subtitle { color: var(--ce-muted); margin: .15rem 0 0; font-size: .95rem; }
+
+/* ============================== Carte (Leaflet) ========================== */
+.leaflet-container { border-radius: 1rem; box-shadow: var(--ce-shadow-sm); }
+
+/* ============================== Divers =================================== */
+.list-group-item { border-color: var(--ce-border); }
+hr { color: var(--ce-border); }

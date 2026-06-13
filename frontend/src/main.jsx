@@ -6,6 +6,8 @@ import { BrowserRouter } from 'react-router-dom'
 import 'bootstrap/dist/css/bootstrap.min.css'
 // Styles Leaflet (indispensables au bon affichage des cartes).
 import 'leaflet/dist/leaflet.css'
+// Notre thème maison, APRÈS Bootstrap pour le surcharger (look moderne).
+import './styles/theme.css'
 
 import App from './App.jsx'
 import { AuthProvider } from './context/AuthContext.jsx'

@@ -26,9 +26,11 @@ export default function Register() {
   }
 
   return (
-    <div className="row justify-content-center">
-      <div className="col-md-5">
-        <h2 className="mb-3">Inscription</h2>
+    <div className="ce-auth">
+      <div className="ce-auth-card">
+        <div className="ce-auth-logo">🍲</div>
+        <h2 className="text-center mb-1">Rejoignez le quartier</h2>
+        <p className="text-center text-muted mb-4">Créez votre compte en quelques secondes.</p>
         {error && <div className="alert alert-danger">{error}</div>}
         <form onSubmit={handleSubmit}>
           <div className="mb-3">
@@ -49,7 +51,7 @@ export default function Register() {
           </div>
           <button className="btn btn-primary w-100" type="submit">Créer mon compte</button>
         </form>
-        <p className="mt-3">
+        <p className="mt-4 mb-0 text-center text-muted">
           Déjà inscrit ? <Link to="/login">Connectez-vous</Link>
         </p>
       </div>
