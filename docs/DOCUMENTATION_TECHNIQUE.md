@@ -524,3 +524,102 @@ curl -X DELETE $BASE/meals/$MID/register -H "Authorization: Bearer $BOB"
 
 ---
 
+## Étape 5 — Frontend React (Vite + Bootstrap)
+
+### 5.0 Objectif de l'étape
+
+Créer l'interface utilisateur qui consomme l'API : inscription, connexion (avec
+stockage du JWT), liste des repas, détail d'un repas (convives + répartition +
+inscription), et formulaire de création de repas. Le tout conteneurisé et ajouté
+au `docker-compose`.
+
+### 5.1 Technologies du frontend
+
+| Outil | Rôle |
+|---|---|
+| **React** | Bibliothèque d'interface à base de composants. |
+| **Vite** | Outil de développement/build ultra-rapide (serveur de dev + bundler). |
+| **Bootstrap** | Framework CSS pour un rendu responsive et propre sans écrire de CSS. |
+| **react-router-dom** | Navigation entre les pages (URL → composant). |
+| **axios** | Client HTTP pour appeler l'API (avec intercepteur pour le JWT). |
+
+### 5.2 Structure des fichiers
+
+```
+frontend/
+├── Dockerfile / .dockerignore   # Image Node + Vite (mode dev)
+├── package.json                 # Dépendances et scripts npm
+├── vite.config.js               # Config Vite (host, port, polling Docker)
+├── index.html                   # Page hôte avec <div id="root">
+├── .env / .env.example          # VITE_API_URL (URL de l'API)
+└── src/
+    ├── main.jsx                 # Point d'entrée : Router + AuthProvider + Bootstrap
+    ├── App.jsx                  # Déclaration des routes (pages)
+    ├── api/client.js            # Instance axios + intercepteur JWT
+    ├── context/AuthContext.jsx  # État de connexion global (token, user)
+    ├── components/
+    │   ├── NavBar.jsx           # Barre de navigation
+    │   └── ProtectedRoute.jsx   # Garde de route (redirige si non connecté)
+    └── pages/
+        ├── Login.jsx            # Connexion
+        ├── Register.jsx         # Inscription
+        ├── MealList.jsx         # Liste des repas
+        ├── MealDetail.jsx       # Détail + convives + répartition + inscription
+        └── MealCreate.jsx       # Formulaire de création
+```
+
+### 5.3 Points techniques à savoir expliquer
+
+- **URL de l'API par variable d'environnement** : `VITE_API_URL` (préfixe `VITE_`
+  obligatoire pour que Vite l'expose au code). Jamais d'URL en dur.
+- **Stockage du JWT** : à la connexion, le jeton est enregistré dans le
+  `localStorage` du navigateur (il survit au rechargement). Un **intercepteur
+  axios** (`api/client.js`) ajoute automatiquement l'en-tête
+  `Authorization: Bearer <token>` à **chaque** requête → les routes protégées
+  fonctionnent sans répéter le code.
+- **Contexte React (`AuthContext`)** : partage l'état de connexion (token + profil)
+  dans toute l'app sans le transmettre manuellement de composant en composant.
+- **Routes protégées** (`ProtectedRoute`) : si pas de token, redirection vers
+  `/login`.
+- **CORS (côté backend)** : le navigateur interdit par défaut qu'une page de
+  `localhost:5173` appelle `localhost:8000`. On a donc ajouté le middleware
+  **CORS** dans FastAPI (`main.py`) pour autoriser explicitement l'origine du
+  frontend (liste configurable via la variable `CORS_ORIGINS`).
+- **Docker** : un volume **anonyme** `/app/node_modules` est ajouté pour éviter que
+  le montage du code local n'écrase les dépendances installées dans le conteneur.
+
+### 5.4 Lancer toute la stack
+
+```bash
+cd cuisine
+docker compose up --build      # lance base + backend + frontend
+```
+
+Accès :
+- **Frontend** : http://localhost:5173
+- **API (doc Swagger)** : http://localhost:8000/docs
+
+### 5.5 Tester le parcours complet depuis le navigateur
+
+1. Ouvrir **http://localhost:5173** → on est redirigé vers la connexion.
+2. Cliquer sur **Inscrivez-vous**, créer un compte → connexion automatique.
+3. On arrive sur **Repas du quartier** (liste vide au début).
+4. Cliquer **+ Proposer un repas**, remplir le formulaire, valider.
+5. Le repas apparaît dans la **liste** ; cliquer **Voir le détail**.
+6. Le détail affiche infos, **convives** et **répartition des coûts**.
+7. Avec un **autre compte** (déconnexion puis nouvelle inscription), ouvrir ce
+   repas et cliquer **S'inscrire** → la liste des convives et la répartition se
+   mettent à jour ; le bouton devient **Se désinscrire**.
+
+### 5.6 Résultats constatés lors de la validation
+
+- Les 3 conteneurs démarrent (`db`, `backend`, `frontend`).
+- Le serveur Vite sert l'application (HTTP 200 sur `/` et `/src/main.jsx`).
+- **Le code React compile** sans erreur (`vite build` : 92 modules transformés).
+- **CORS** : la requête preflight et les appels depuis l'origine `localhost:5173`
+  renvoient bien l'en-tête `access-control-allow-origin`.
+- Le **parcours d'API du navigateur simulé** (inscription → connexion → création de
+  repas, avec en-tête `Origin`) renvoie 201 / 200 à chaque étape.
+
+---
+
