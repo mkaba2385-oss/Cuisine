@@ -15,8 +15,8 @@ temps réel, une carte des repas à proximité et un système de notation mutuel
 - **Comptes & sécurité** : inscription / connexion, mots de passe hachés (bcrypt),
   authentification par jeton **JWT**.
 - **Repas** : création, liste, détail, modification et suppression de ses repas.
-- **Inscriptions** : s'inscrire / se désinscrire, avec gestion des cas limites
-  (repas complet, double inscription…).
+- **Inscriptions** : s'inscrire / se désinscrire (gestion repas complet, double
+  inscription…).
 - **Répartition des coûts** : contribution par convive calculée automatiquement.
 - **Carte** : repas localisés sur une carte **Leaflet + OpenStreetMap** (sans clé).
 - **Chat temps réel** : un fil de discussion par repas via **WebSocket**.
@@ -31,8 +31,8 @@ temps réel, une carte des repas à proximité et un système de notation mutuel
 | Couche | Technologies |
 |---|---|
 | **Frontend** | React + Vite, Bootstrap, PWA |
-| **Backend** | Python + FastAPI (REST + WebSocket), JWT |
-| **Base de données** | PostgreSQL + SQLAlchemy + migrations Alembic |
+| **Backend** | Python 3.12 + FastAPI (REST + WebSocket), JWT |
+| **Base de données** | PostgreSQL 16 + SQLAlchemy + migrations Alembic |
 | **Carte** | Leaflet + OpenStreetMap |
 | **Conteneurisation** | Docker + Docker Compose |
 
@@ -58,82 +58,260 @@ cuisine/
 
 ---
 
-## ✅ Prérequis (Windows 11)
+# 🧰 Installation des outils sur Windows 11 (de A à Z)
 
-1. **Docker Desktop** pour Windows — <https://www.docker.com/products/docker-desktop/>
-   - À l'installation, laisser activé le **backend WSL 2** (recommandé par Docker).
-   - Lancer Docker Desktop et attendre qu'il affiche **« Engine running »**.
-2. **Git** (facultatif, pour cloner) — <https://git-scm.com/download/win>
-3. Un terminal : **PowerShell** ou **Windows Terminal** (fournis avec Windows 11).
+Deux façons de faire tourner le projet. Choisissez **un** parcours, puis installez
+seulement les outils correspondants :
 
-> Tout s'exécute dans des conteneurs Docker : **inutile d'installer Python, Node ou
-> PostgreSQL** sur la machine.
+| Outil | Option A — **Docker** (recommandé) | Option B — **Natif** (sans Docker) |
+|---|:---:|:---:|
+| WSL 2 | ✅ | — |
+| Docker Desktop | ✅ | — |
+| Git | ✅ | ✅ |
+| Node.js | — | ✅ |
+| Python | — | ✅ |
+| PostgreSQL | — | ✅ |
+| VS Code (éditeur) | conseillé | conseillé |
+
+> **En résumé** : avec **Docker**, vous n'installez ni Python, ni Node, ni
+> PostgreSQL — ils tournent dans des conteneurs. Avec le mode **natif**, vous
+> installez chaque technologie sur Windows.
+
+Toutes les commandes ci-dessous s'exécutent dans **PowerShell** (clic droit sur le
+menu Démarrer → **Terminal**).
 
 ---
 
-## 🚀 Installation et démarrage (Windows 11)
+## 1. WSL 2 *(requis pour Docker)*
 
-Ouvrir **PowerShell**, puis :
-
-### 1. Récupérer le projet
+WSL 2 (« Windows Subsystem for Linux ») permet à Docker de faire tourner des
+conteneurs Linux sur Windows.
 
 ```powershell
-# Avec Git :
-git clone <url-du-depot> cuisine
-cd cuisine
-# (ou bien décompresser l'archive du projet et faire : cd cuisine)
+# Ouvrir PowerShell EN ADMINISTRATEUR, puis :
+wsl --install
 ```
 
-### 2. Créer les fichiers de configuration
+Cela installe WSL 2 et une distribution Ubuntu. **Redémarrer** le PC à la fin.
+Vérifier :
+
+```powershell
+wsl --version
+wsl -l -v        # la distribution doit être en VERSION 2
+```
+
+---
+
+## 2. Docker Desktop *(Option A)*
+
+Docker exécute la base, le backend et le frontend dans des conteneurs.
+
+1. Télécharger : <https://www.docker.com/products/docker-desktop/> → **Download for
+   Windows (AMD64)**.
+2. Lancer l'installateur, **laisser cochée** l'option *« Use WSL 2 based engine »*.
+3. Redémarrer si demandé, puis **lancer Docker Desktop**.
+4. Dans **Settings → General** : *Use the WSL 2 based engine* doit être activé.
+   Dans **Settings → Resources → WSL Integration** : activer l'intégration avec
+   votre distribution Ubuntu.
+5. Attendre que la barre d'état affiche **« Engine running »**.
+
+Vérifier (dans PowerShell) :
+
+```powershell
+docker --version
+docker compose version
+```
+
+---
+
+## 3. Git
+
+Pour récupérer le projet et gérer les versions.
+
+1. Télécharger : <https://git-scm.com/download/win> (l'installation par défaut
+   convient).
+2. Configurer votre identité et la gestion des fins de ligne :
+
+```powershell
+git config --global user.name "Votre Nom"
+git config --global user.email "vous@exemple.com"
+git config --global core.autocrlf input
+```
+
+Vérifier :
+
+```powershell
+git --version
+```
+
+---
+
+## 4. Node.js *(Option B — frontend natif)*
+
+Fournit `node` et `npm` pour faire tourner le frontend React sans Docker.
+
+1. Télécharger la version **LTS** : <https://nodejs.org/> (installer `.msi`,
+   options par défaut — `npm` est inclus).
+2. Vérifier :
+
+```powershell
+node -v      # v20.x ou plus
+npm -v
+```
+
+---
+
+## 5. Python 3.12 *(Option B — backend natif)*
+
+1. Télécharger Python **3.12** : <https://www.python.org/downloads/windows/>
+2. **IMPORTANT** : à la première page de l'installateur, **cocher
+   « Add python.exe to PATH »**, puis *Install Now*.
+3. Vérifier :
+
+```powershell
+python --version     # Python 3.12.x
+pip --version
+```
+
+> Astuce : pour activer un environnement virtuel sous PowerShell, il faut parfois
+> autoriser les scripts une fois :
+> `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
+
+---
+
+## 6. PostgreSQL 16 *(Option B — base native)*
+
+1. Télécharger l'installateur (EDB) : <https://www.postgresql.org/download/windows/>
+   → version **16**.
+2. Pendant l'installation : choisir un **mot de passe** pour le superutilisateur
+   `postgres`, garder le port **5432**, installer aussi **pgAdmin 4**.
+3. (Optionnel mais pratique) Ajouter PostgreSQL au PATH pour utiliser `psql` :
+   ajouter `C:\Program Files\PostgreSQL\16\bin` à la variable d'environnement
+   *Path* (Paramètres → *Variables d'environnement*).
+4. Créer l'utilisateur et la base attendus par le projet. Ouvrir **pgAdmin** (ou
+   `psql -U postgres`) et exécuter :
+
+```sql
+CREATE USER cuisine WITH PASSWORD 'change_me';
+CREATE DATABASE cuisine_ensemble OWNER cuisine;
+```
+
+Vérifier :
+
+```powershell
+psql --version
+```
+
+---
+
+## 7. Visual Studio Code *(éditeur recommandé)*
+
+1. Télécharger : <https://code.visualstudio.com/>
+2. Extensions utiles : **Python**, **Pylance**, **ESLint**, **Docker**,
+   **WSL** (pour éditer dans l'environnement Linux).
+
+---
+
+# 🚀 Récupérer et lancer le projet
+
+### Récupérer le code (commun aux deux options)
+
+```powershell
+git clone <url-du-depot> cuisine
+cd cuisine
+# (ou décompresser l'archive du projet puis : cd cuisine)
+```
+
+### Créer les fichiers de configuration
 
 ```powershell
 Copy-Item .env.example .env
 Copy-Item frontend\.env.example frontend\.env
 ```
 
-### 3. Renseigner une clé secrète JWT
+### Générer une clé secrète JWT
 
-Ouvrir le fichier `.env` (par ex. avec le Bloc-notes) et remplacer la valeur de
-`JWT_SECRET_KEY`. Pour générer une clé aléatoire dans PowerShell :
+Ouvrir `.env` (Bloc-notes ou VS Code) et remplacer `JWT_SECRET_KEY`. Pour générer
+une clé aléatoire dans PowerShell :
 
 ```powershell
 -join ((1..64) | ForEach-Object { '{0:x}' -f (Get-Random -Minimum 0 -Maximum 16) })
 ```
 
-Copier le résultat dans `.env` :
+---
 
-```
-JWT_SECRET_KEY=la_valeur_générée_ci_dessus
-```
-
-### 4. Construire et lancer toute la stack
+## ▶️ Option A — Démarrage avec Docker *(recommandé)*
 
 ```powershell
+# 1) Construire et lancer la base + le backend + le frontend
 docker compose up --build
 ```
 
-Laisser ce terminal ouvert (il affiche les logs). Attendre que la base soit
-**healthy** et que le backend et le frontend soient démarrés.
-
-### 5. Créer les tables (migrations) — à faire une fois
-
-Dans un **second** terminal PowerShell, depuis le dossier `cuisine` :
+Laisser ce terminal ouvert (logs). Dans un **second** terminal PowerShell, depuis
+`cuisine` :
 
 ```powershell
+# 2) Créer les tables (migrations) — une seule fois
 docker compose exec backend alembic upgrade head
-```
 
-### 6. (Optionnel) Charger des données de démonstration
-
-```powershell
+# 3) (Optionnel) Charger des données de démonstration
 docker compose exec backend python seed.py
 ```
 
-Comptes créés (mot de passe commun **`password123`**) :
-`alice@demo.fr`, `bob@demo.fr`, `carla@demo.fr`, `david@demo.fr`,
-`emma@demo.fr`, `farid@demo.fr`.
+**Arrêter** : `Ctrl + C` dans le premier terminal, puis `docker compose down`
+(ajouter `-v` pour effacer aussi les données).
 
-### 7. Ouvrir l'application
+---
+
+## ▶️ Option B — Démarrage natif *(sans Docker)*
+
+> Prérequis : Git + Node.js + Python + PostgreSQL installés (sections 3 à 6), et la
+> base `cuisine_ensemble` + l'utilisateur `cuisine` créés (section 6).
+
+### Backend (FastAPI)
+
+```powershell
+cd backend
+
+# Créer la configuration locale du backend, avec la base en localhost
+Copy-Item ..\.env.example .env
+# Éditer backend\.env : mettre  POSTGRES_HOST=localhost  et la clé JWT générée
+
+# Environnement virtuel + dépendances
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+
+# Créer les tables puis lancer l'API
+alembic upgrade head
+uvicorn app.main:app --reload
+```
+
+L'API tourne sur <http://localhost:8000>. **Laisser ce terminal ouvert.**
+
+### Frontend (React)
+
+Dans un **autre** terminal PowerShell :
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Le frontend tourne sur <http://localhost:5173>.
+
+### (Optionnel) Données de démonstration
+
+```powershell
+cd backend
+.\.venv\Scripts\Activate.ps1
+python seed.py
+```
+
+---
+
+## 🌐 Accéder à l'application
 
 | Service | URL |
 |---|---|
@@ -141,12 +319,9 @@ Comptes créés (mot de passe commun **`password123`**) :
 | **API** | <http://localhost:8000> |
 | **Documentation interactive de l'API (Swagger)** | <http://localhost:8000/docs> |
 
-Pour **arrêter** : revenir au premier terminal et faire `Ctrl + C`, puis :
-
-```powershell
-docker compose down          # arrête et supprime les conteneurs
-docker compose down -v       # idem + efface aussi les données de la base
-```
+Comptes de démonstration (si le seed a été lancé) — mot de passe commun
+**`password123`** : `alice@demo.fr`, `bob@demo.fr`, `carla@demo.fr`,
+`david@demo.fr`, `emma@demo.fr`, `farid@demo.fr`.
 
 ---
 
@@ -159,7 +334,7 @@ Définies dans `.env` (racine) — modèle dans `.env.example` :
 | `POSTGRES_USER` | Utilisateur PostgreSQL | `cuisine` |
 | `POSTGRES_PASSWORD` | Mot de passe PostgreSQL | `change_me` |
 | `POSTGRES_DB` | Nom de la base | `cuisine_ensemble` |
-| `POSTGRES_HOST` | Hôte de la base (nom du service Docker) | `db` |
+| `POSTGRES_HOST` | Hôte de la base (`db` avec Docker, `localhost` en natif) | `db` |
 | `POSTGRES_PORT` | Port PostgreSQL | `5432` |
 | `JWT_SECRET_KEY` | **Secret** de signature des jetons JWT | *(clé aléatoire)* |
 | `JWT_ALGORITHM` | Algorithme de signature | `HS256` |
@@ -179,51 +354,51 @@ inscriptions, répartition), les notations et le chat — **cas nominaux et cas
 limites**. Ils s'exécutent contre une base de test **dédiée** (`..._test`), sans
 toucher aux données de développement.
 
-La stack doit être démarrée (`docker compose up`). Dans un second terminal :
+**Avec Docker** (stack démarrée) :
 
 ```powershell
-# 1) Installer les dépendances de test dans le conteneur (une fois par session)
-docker compose exec backend pip install -r requirements-dev.txt
-
-# 2) Lancer la suite
+docker compose exec backend pip install -r requirements-dev.txt   # une fois
 docker compose exec backend pytest
+```
+
+**En natif** (environnement virtuel activé, dans `backend/`) :
+
+```powershell
+pip install -r requirements-dev.txt
+pytest
 ```
 
 Résultat attendu : tous les tests au **vert** (`42 passed`).
 
-Options utiles :
-
 ```powershell
-docker compose exec backend pytest -v             # détail test par test
-docker compose exec backend pytest tests/test_auth.py   # un seul fichier
+pytest -v                  # détail test par test
+pytest tests/test_auth.py  # un seul fichier
 ```
 
-> Il n'y a pas (encore) de tests automatisés côté frontend ; la vérification de
-> l'interface se fait manuellement dans le navigateur.
+> Pas (encore) de tests automatisés côté frontend ; l'interface se vérifie
+> manuellement dans le navigateur.
 
 ---
 
-## 🛠️ Commandes utiles
+## 🛠️ Commandes utiles (Docker)
 
 ```powershell
 docker compose logs -f backend     # suivre les logs du backend
 docker compose logs -f frontend    # suivre les logs du frontend
 docker compose ps                  # état des conteneurs
 
-# Migrations
-docker compose exec backend alembic upgrade head     # appliquer
-docker compose exec backend alembic history          # historique
-docker compose exec backend alembic downgrade -1     # revenir en arrière
+docker compose exec backend alembic upgrade head     # appliquer les migrations
+docker compose exec backend alembic history          # historique des migrations
+docker compose exec backend alembic downgrade -1     # revenir une étape en arrière
 
-# Accès à la base de données
-docker compose exec db psql -U cuisine -d cuisine_ensemble
+docker compose exec db psql -U cuisine -d cuisine_ensemble   # accès à la base
 ```
 
 ---
 
 ## 📖 Aller plus loin
 
-- **Documentation technique détaillée** (choix d'architecture, étape par étape) :
-  [`docs/DOCUMENTATION_TECHNIQUE.md`](docs/DOCUMENTATION_TECHNIQUE.md).
+- **Documentation technique détaillée** (architecture, choix techniques, étape par
+  étape) : [`docs/DOCUMENTATION_TECHNIQUE.md`](docs/DOCUMENTATION_TECHNIQUE.md).
 - **Mise en production HTTPS** (reverse proxy) : exemple commenté dans
   [`deploy/nginx.https.example.conf`](deploy/nginx.https.example.conf).
