@@ -800,3 +800,97 @@ Test automatisé à deux clients WebSocket (Alice cuisinier, Bob convive) :
 
 ---
 
+## Étape 8 — Système de notation (réputation)
+
+### 8.0 Objectif de l'étape
+
+Permettre, **après un repas passé**, au cuisinier de noter ses convives et aux
+convives de noter le cuisinier (note + commentaire), empêcher les doublons,
+n'autoriser que les participants effectifs, et **afficher la réputation** (note
+moyenne + nombre d'avis) sur les profils.
+
+### 8.1 Fichiers créés / modifiés
+
+```
+backend/app/
+├── models/rating.py          # (modifié) contrainte d'unicité (noteur, noté, repas)
+├── participants.py           # (nouveau) helper partagé "is_participant" (chat + notes)
+├── routers/chat.py           # (modifié) utilise le helper partagé
+├── schemas/rating.py         # (nouveau) RatingCreate, RatingRead, Reputation, UserProfile
+├── routers/ratings.py        # (nouveau) POST/GET des notes d'un repas
+├── routers/users.py          # (nouveau) réputation + profil d'un utilisateur
+├── schemas/meal.py + routers/meals.py  # (modifié) le détail expose le cuisinier (id+nom)
+└── main.py                   # (modifié) enregistre les routeurs ratings + users
+
+frontend/src/
+├── components/ReputationBadge.jsx  # (nouveau) badge "★ moyenne (n avis)"
+├── components/RatingSection.jsx    # (nouveau) interface de notation (repas passé)
+├── pages/UserProfile.jsx           # (nouveau) profil + avis reçus
+├── pages/MealDetail.jsx            # (modifié) cuisinier, réputations, section notation
+└── App.jsx                         # (modifié) route /users/:id
+```
+
+### 8.2 Les règles métier (le cœur de l'étape)
+
+| Règle | Comportement |
+|---|---|
+| Repas **pas encore passé** | refus **400** (« on ne peut noter qu'après le repas ») |
+| Noteur **non-participant** | refus **403** |
+| **Personne notée** non-participante | refus **400** |
+| **Auto-notation** (se noter soi-même) | refus **400** |
+| Sens **convive → convive** | refus **400** (seul le couple cuisinier ⇄ convive est permis) |
+| **Doublon** (même noteur/noté/repas) | refus **409** (+ contrainte d'unicité en base) |
+| Note hors 1–5 | refus **422** (validation Pydantic) + `CheckConstraint` en base |
+
+> **Double protection des doublons** : vérification dans le code **et** contrainte
+> `UniqueConstraint(noteur_id, note_id, repas_id)` ajoutée par migration Alembic.
+> Même si deux requêtes arrivaient en même temps, la base refuserait le doublon.
+
+### 8.3 La réputation
+
+- `GET /users/{id}/reputation` → `{ note_moyenne, nombre_avis }` calculés par une
+  requête d'agrégation SQL (`AVG`, `COUNT`) sur les notes **reçues**.
+- `GET /users/{id}` → profil complet : réputation + **liste des avis reçus**
+  (avec commentaires et nom du noteur).
+- Note moyenne arrondie à 2 décimales ; `null` si aucun avis.
+
+### 8.4 Côté React
+
+- **`ReputationBadge`** : affiche « ★ moyenne (n avis) » (ou « Pas encore d'avis »)
+  à côté du cuisinier et de chaque convive ; les noms sont des liens vers le profil.
+- **`RatingSection`** : visible seulement si le repas est **passé** et qu'on est
+  **participant**. Le cuisinier voit un formulaire par convive ; un convive voit un
+  formulaire pour le cuisinier. Une personne déjà notée affiche « ✓ déjà noté »
+  (blocage des doublons aussi côté interface).
+- **`UserProfile`** (`/users/:id`) : note moyenne, nombre d'avis, et avis reçus.
+
+### 8.5 Tester
+
+> Astuce : pour tester la notation, créer un repas avec une **date passée** (le
+> formulaire accepte une date/heure dans le passé), s'y inscrire avec un 2e compte,
+> puis ouvrir le détail : la section **Notations** apparaît.
+
+Parcours navigateur :
+1. Alice crée un repas avec une **date passée**.
+2. Bob (2e compte) ouvre ce repas et **s'inscrit**.
+3. Dans le détail (les deux comptes) : la section **Notations** apparaît.
+4. Bob note Alice (1–5 + commentaire) ; Alice note Bob.
+5. Réessayer de noter la même personne → bloqué (« ✓ déjà noté »).
+6. Ouvrir le **profil** d'Alice (clic sur son nom) → note moyenne + avis.
+
+### 8.6 Résultats constatés lors de la validation
+
+Tests API automatisés sur un repas passé (Alice cuisinier ; Bob, Carol convives ;
+Dave non-participant) :
+
+- Convive → cuisinier : **201** ; cuisinier → convive : **201**. ✅
+- Doublon : **409**. ✅
+- Sens convive → convive : **400**. ✅
+- Non-participant : **403**. ✅
+- Repas futur : **400** ; auto-notation : **400**. ✅
+- **Réputation** : après notes 5 (Bob) et 3 (Carol) sur Alice → moyenne **4.0**,
+  **2 avis** (conforme à la moyenne calculée directement en base). ✅
+- Profil : réputation + avis reçus (avec commentaires) renvoyés correctement. ✅
+
+---
+
