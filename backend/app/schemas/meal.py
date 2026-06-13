@@ -60,6 +60,19 @@ class MealRead(BaseModel):
     cuisinier_id: int
 
 
+class MealListItem(MealRead):
+    """Repas dans la liste, enrichi du statut de l'utilisateur connecté.
+
+    Permet d'afficher sur chaque carte : nombre d'inscrits, repas complet,
+    et si l'utilisateur est le cuisinier ou déjà inscrit.
+    """
+    nombre_inscrits: int
+    places_restantes: int
+    complet: bool
+    est_cuisinier: bool   # l'utilisateur connecté est le cuisinier de ce repas
+    est_inscrit: bool     # l'utilisateur connecté est inscrit comme convive
+
+
 class ConviveRead(BaseModel):
     """Vue publique minimale d'un convive (on n'expose pas l'email ici)."""
     model_config = ConfigDict(from_attributes=True)

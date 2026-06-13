@@ -51,6 +51,14 @@ export default function MealList() {
                     <span className="ce-price-pill">{m.prix_par_personne} € / pers.</span>
                   </div>
                   <span className="ce-cover-emoji">{platEmoji(m.id)}</span>
+                  {/* Badge de statut de l'utilisateur, en haut à gauche du bandeau. */}
+                  {m.est_cuisinier ? (
+                    <span className="ce-status-badge ce-status-cook">👨‍🍳 Votre repas</span>
+                  ) : m.est_inscrit ? (
+                    <span className="ce-status-badge ce-status-in">✓ Inscrit</span>
+                  ) : m.complet ? (
+                    <span className="ce-status-badge ce-status-full">Complet</span>
+                  ) : null}
                 </div>
                 <div className="card-body d-flex flex-column pt-4">
                   <h5 className="card-title mb-1">{m.titre}</h5>
@@ -60,7 +68,9 @@ export default function MealList() {
                     })}
                   </p>
                   <div className="mt-auto d-flex flex-wrap gap-2">
-                    <span className="badge bg-secondary">👥 {m.nombre_max_convives} places</span>
+                    <span className="badge bg-secondary">
+                      👥 {m.nombre_inscrits}/{m.nombre_max_convives} inscrits
+                    </span>
                     {m.regimes_compatibles?.slice(0, 2).map((r) => (
                       <span key={r} className="badge bg-success">{r}</span>
                     ))}

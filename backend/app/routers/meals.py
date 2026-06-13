@@ -31,6 +31,7 @@ from app.schemas.meal import (
     MealCreate,
     MealUpdate,
     MealRead,
+    MealListItem,
     MealDetail,
     RegistrationRead,
     Repartition,
@@ -100,13 +101,31 @@ def create_meal(
     return meal
 
 
-@router.get("", response_model=List[MealRead])
+@router.get("", response_model=List[MealListItem])
 def list_meals(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Liste tous les repas (triés par date)."""
-    return db.query(Meal).order_by(Meal.date_heure).all()
+    """Liste tous les repas (triés par date), enrichis du statut de l'utilisateur."""
+    meals = db.query(Meal).order_by(Meal.date_heure).all()
+    # Ensemble des repas où l'utilisateur connecté est inscrit (une seule requête).
+    inscrit_ids = {
+        r.repas_id
+        for r in db.query(Registration).filter(Registration.convive_id == current_user.id).all()
+    }
+    items = []
+    for m in meals:
+        nombre_inscrits = len(m.inscriptions)
+        places_restantes = m.nombre_max_convives - nombre_inscrits
+        items.append(MealListItem(
+            **MealRead.model_validate(m).model_dump(),
+            nombre_inscrits=nombre_inscrits,
+            places_restantes=places_restantes,
+            complet=places_restantes <= 0,
+            est_cuisinier=(m.cuisinier_id == current_user.id),
+            est_inscrit=(m.id in inscrit_ids),
+        ))
+    return items
 
 
 @router.get("/{meal_id}", response_model=MealDetail)

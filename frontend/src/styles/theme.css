@@ -172,6 +172,17 @@ a:hover { text-decoration: underline; }
   box-shadow: var(--ce-shadow-sm);
 }
 
+/* Badge de statut de l'utilisateur (coin haut-gauche du bandeau). */
+.ce-status-badge {
+  position: absolute; top: .6rem; left: .6rem;
+  font-size: .76rem; font-weight: 700;
+  padding: .22rem .55rem; border-radius: 999px;
+  box-shadow: var(--ce-shadow-sm); backdrop-filter: blur(2px);
+}
+.ce-status-in { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+.ce-status-cook { background: #eef2ff; color: #4338ca; border: 1px solid #c7d2fe; }
+.ce-status-full { background: rgba(31,36,48,.78); color: #fff; }
+
 /* ================================ Formulaires ============================= */
 .form-control, .form-select {
   border-radius: .7rem;
