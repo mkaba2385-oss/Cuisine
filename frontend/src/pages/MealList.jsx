@@ -9,7 +9,8 @@ const platEmoji = (id) => PLATS[id % PLATS.length]
 // Définition des filtres et de leur critère d'appartenance.
 const FILTRES = [
   { key: 'tous', label: 'Tous', match: () => true },
-  { key: 'mes', label: 'Mes repas', match: (m) => m.est_cuisinier || m.est_inscrit },
+  { key: 'mes', label: 'Mes repas', match: (m) => m.est_cuisinier },           // repas que je cuisine
+  { key: 'inscrit', label: 'Inscrit', match: (m) => m.est_inscrit },           // repas où je suis convive
   { key: 'dispo', label: 'Disponibles', match: (m) => !m.est_cuisinier && !m.est_inscrit && !m.complet },
 ]
 
@@ -82,9 +83,9 @@ export default function MealList() {
       {/* Aucun repas pour le filtre sélectionné */}
       {meals.length > 0 && visibles.length === 0 && (
         <div className="card text-center p-4 text-muted">
-          {filtre === 'mes'
-            ? "Vous ne participez à aucun repas pour l'instant."
-            : 'Aucun repas disponible à rejoindre pour le moment.'}
+          {filtre === 'mes' && "Vous n'avez proposé aucun repas pour l'instant."}
+          {filtre === 'inscrit' && "Vous n'êtes inscrit à aucun repas pour l'instant."}
+          {filtre === 'dispo' && 'Aucun repas disponible à rejoindre pour le moment.'}
         </div>
       )}
 
