@@ -396,6 +396,106 @@ docker compose exec db psql -U cuisine -d cuisine_ensemble   # accès à la base
 
 ---
 
+## 🩺 Dépannage (erreurs Docker / WSL sur Windows)
+
+Format : **symptôme** → solution.
+
+### Docker Desktop ne démarre pas / « Docker Engine stopped »
+- Vérifier que la **virtualisation** est activée dans le **BIOS/UEFI**
+  (Intel *VT-x* / AMD *SVM*).
+- Activer les fonctionnalités Windows nécessaires (PowerShell **administrateur**),
+  puis redémarrer :
+
+```powershell
+dism.exe /online /enable-feature /featurename:Microsoft-Windows-Subsystem-Linux /all /norestart
+dism.exe /online /enable-feature /featurename:VirtualMachinePlatform /all /norestart
+```
+
+### « WSL 2 requires an update to its kernel component »
+```powershell
+wsl --update
+wsl --shutdown
+```
+Puis relancer Docker Desktop.
+
+### `docker : The term 'docker' is not recognized…`
+Docker Desktop n'est pas lancé (ou pas installé). Lancer **Docker Desktop**,
+attendre **« Engine running »**, puis **rouvrir** PowerShell.
+
+### `docker compose` non reconnu (ou `docker-compose` introuvable)
+Docker Desktop récent fournit Compose **v2** intégré : utiliser `docker compose`
+(avec un espace), pas `docker-compose`. Vérifier : `docker compose version`.
+
+### « ports are not available » / « bind: address already in use » (5432, 8000 ou 5173)
+Un autre programme occupe le port. Cas fréquent : un **PostgreSQL installé en
+natif** occupe déjà le **5432**.
+```powershell
+netstat -ano | findstr :5432     # repérer le PID qui occupe le port
+taskkill /PID <PID> /F           # libérer le port
+```
+Sinon, changer le port côté hôte dans `docker-compose.yml` (ex. `"5433:5432"`).
+
+### Le backend plante au démarrage : `jwt_secret_key Field required` (ou variables vides)
+Le fichier `.env` est absent ou incomplet :
+```powershell
+Copy-Item .env.example .env
+# puis renseigner JWT_SECRET_KEY dans .env
+```
+
+### L'inscription échoue / `relation "users" does not exist`
+Les tables n'ont pas été créées — lancer les migrations :
+```powershell
+docker compose exec backend alembic upgrade head
+```
+
+### Backend : « could not translate host name "db" » / connexion à la base refusée
+La base n'est pas prête ou pas joignable. Vérifier `docker compose ps` (le service
+**db** doit être *healthy*). En mode **natif**, mettre `POSTGRES_HOST=localhost`
+dans `backend\.env`.
+
+### Le rechargement à chaud (hot reload) ne réagit pas
+Sous Windows, placer le projet dans le **système de fichiers WSL**
+(ex. `\\wsl$\Ubuntu\home\<vous>\cuisine`) améliore nettement la détection des
+changements. En dernier recours : `docker compose restart frontend`.
+
+### Modifs frontend invisibles / erreurs de modules après ajout d'une dépendance npm
+Le volume `node_modules` est en cache :
+```powershell
+docker compose exec frontend npm install
+docker compose restart frontend
+# si besoin : docker compose build --no-cache frontend
+```
+
+### Build lent ou qui échoue (espace disque / cache corrompu)
+```powershell
+docker system prune -af     # supprime images/conteneurs inutilisés (libère de l'espace)
+```
+
+### WSL / Docker consomme trop de mémoire
+Créer le fichier `C:\Users\<vous>\.wslconfig` :
+```ini
+[wsl2]
+memory=4GB
+processors=2
+```
+Puis : `wsl --shutdown` (Docker Desktop redémarrera l'environnement).
+
+### Comportements bizarres liés aux fins de ligne (CRLF)
+S'assurer d'avoir configuré Git :
+```powershell
+git config --global core.autocrlf input
+```
+
+### Tout réinitialiser proprement (« repartir de zéro »)
+```powershell
+docker compose down -v          # supprime conteneurs ET données de la base
+docker compose up --build       # reconstruit et relance tout
+docker compose exec backend alembic upgrade head
+docker compose exec backend python seed.py   # (optionnel) jeu de démonstration
+```
+
+---
+
 ## 📖 Aller plus loin
 
 - **Documentation technique détaillée** (architecture, choix techniques, étape par
