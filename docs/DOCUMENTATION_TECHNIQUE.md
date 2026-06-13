@@ -623,3 +623,95 @@ Accès :
 
 ---
 
+## Étape 6 — Carte (Leaflet + OpenStreetMap)
+
+### 6.0 Objectif de l'étape
+
+Afficher les repas sur une **carte** (un marqueur par repas), rendre les marqueurs
+cliquables (aperçu + lien vers le détail), centrer la carte sur l'utilisateur, et
+améliorer la **saisie du lieu** dans le formulaire de création (adresse géocodée ou
+clic sur la carte plutôt que des coordonnées brutes).
+
+### 6.1 Pourquoi adresse ET latitude/longitude ?
+
+Question légitime : pourquoi ne pas stocker l'adresse au lieu des coordonnées ?
+- **En base, on garde latitude/longitude** : c'est ce dont une carte a besoin pour
+  placer un marqueur (et, plus tard, pour calculer des distances/proximité). Une
+  adresse texte ne se place pas directement sur une carte.
+- **Côté utilisateur, on saisit une adresse** (personne ne connaît ses coordonnées
+  GPS). On la convertit en coordonnées par **géocodage**.
+
+On combine donc les deux : interface en **adresse**, stockage en **coordonnées**.
+
+### 6.2 Technologies ajoutées
+
+| Outil | Rôle |
+|---|---|
+| **Leaflet** | Bibliothèque de cartes interactives, légère, open source. |
+| **react-leaflet** | Composants React pour Leaflet (`MapContainer`, `Marker`, `Popup`…). |
+| **OpenStreetMap** | Fond de carte **gratuit et sans clé d'API** (tuiles). |
+| **Nominatim** | Service de **géocodage** d'OpenStreetMap (adresse ⇄ coordonnées), gratuit, sans clé. |
+
+> **Pourquoi pas Google Maps ?** Google Maps exige une clé d'API et une carte
+> bancaire au-delà d'un quota. Leaflet + OpenStreetMap est gratuit et sans clé.
+
+### 6.3 Fichiers créés / modifiés
+
+```
+frontend/src/
+├── leafletIcons.js              # (nouveau) correctif des icônes de marqueur avec Vite
+├── pages/MapPage.jsx            # (nouveau) carte avec un marqueur par repas
+├── components/LocationPicker.jsx# (nouveau) choix du lieu (adresse + clic carte)
+├── pages/MealCreate.jsx         # (modifié) utilise LocationPicker au lieu de lat/lon bruts
+├── main.jsx                     # (modifié) import du CSS Leaflet
+├── App.jsx                      # (modifié) route /map
+└── components/NavBar.jsx        # (modifié) lien "Carte"
+```
+
+### 6.4 Points techniques à savoir expliquer
+
+- **Un marqueur par repas** : `MapPage` récupère les repas via l'API et place un
+  `<Marker position={[latitude, longitude]}>` pour chacun. Le `<Popup>` affiche
+  titre, date, prix et un lien vers le détail.
+- **Centrage sur l'utilisateur** : on utilise l'API `navigator.geolocation` du
+  navigateur. En cas de refus ou d'indisponibilité, on retombe sur une **position
+  par défaut** (Paris).
+- **Saisie du lieu (LocationPicker)** : deux façons de définir le point —
+  (1) **recherche d'adresse** → géocodage Nominatim → coordonnées ;
+  (2) **clic sur la carte** → coordonnées + géocodage **inverse** pour retrouver
+  l'adresse. Le résultat (lat, lon) est remonté au formulaire ; le lieu est
+  **obligatoire** avant de valider.
+- **Correctif des icônes** (`leafletIcons.js`) : avec un bundler, Leaflet ne
+  retrouve pas seul ses images de marqueur ; on les importe et on les déclare
+  explicitement.
+- **CSS Leaflet** : importé dans `main.jsx`, sinon la carte s'affiche cassée.
+
+### 6.5 Tester
+
+> La stack tourne (`docker compose up`). Frontend : http://localhost:5173
+
+1. Se connecter, aller sur **Proposer un repas**.
+2. Dans **Lieu du repas** : taper une adresse (ex. « Tour Eiffel, Paris ») puis
+   **Rechercher** — le marqueur se place ; ou **cliquer** directement sur la carte.
+   Les coordonnées s'affichent sous la carte.
+3. Compléter et valider le repas.
+4. Aller sur **Carte** (menu) : le repas apparaît comme **marqueur**. Cliquer
+   dessus → aperçu (titre, date, prix) + lien **Voir le détail**.
+5. Si le navigateur demande l'autorisation de géolocalisation, accepter pour
+   centrer la carte sur sa position (sinon centrage par défaut).
+
+### 6.6 Résultats constatés lors de la validation
+
+- **Le code compile** avec la carte (`vite build` : 142 modules, 0 erreur).
+- **Fond de carte OSM** accessible sans clé (tuile `HTTP 200`, `image/png`).
+- **Géocodage Nominatim** opérationnel sans clé : adresse → coordonnées
+  (« Tour Eiffel » → 48.858, 2.294) et coordonnées → adresse (géocodage inverse).
+- Les repas exposent `latitude`/`longitude` via l'API → directement exploitables
+  comme marqueurs.
+
+> Remarque : Nominatim impose un usage raisonnable (≈ 1 requête/seconde). C'est
+> largement suffisant pour cette application ; à fort trafic, on installerait sa
+> propre instance de géocodage.
+
+---
+
