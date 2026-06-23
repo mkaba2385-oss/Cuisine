@@ -1,0 +1,22 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pandoc --version)",
+      "Bash(python3 -c \"import markdown; print\\('markdown OK', markdown.__version__\\)\")",
+      "Bash(python3 -c \"import pip; print\\('pip OK'\\)\")",
+      "Bash(pip3 --version)",
+      "Bash(apt-cache policy *)",
+      "Bash(sudo apt-get install -y pandoc)",
+      "Bash(pandoc COURS_FORMATION.md -o COURS_FORMATION.docx --highlight-style=tango --metadata 'title=CuisineEnsemble — Cours complet de développement web full-stack' --metadata lang=fr)",
+      "Bash(timeout 300 libreoffice --headless --convert-to pdf --outdir . COURS_FORMATION.docx -env:UserInstallation=file:///tmp/lo_convert_profile)",
+      "Bash(pdfinfo COURS_FORMATION.pdf)",
+      "Bash(pandoc README.md -o docs/README.docx --highlight-style=tango --metadata 'title=CuisineEnsemble — Guide d'\\\\''installation et d'\\\\''utilisation \\(README\\)' --metadata lang=fr)",
+      "Bash(timeout 300 libreoffice --headless --convert-to pdf --outdir docs docs/README.docx -env:UserInstallation=file:///tmp/lo_convert_profile2)",
+      "Bash(pdfinfo docs/README.pdf)",
+      "Bash(pandoc RAPPORT_PROJET.md -o RAPPORT_PROJET.docx --highlight-style=tango --resource-path=. --metadata 'title=CuisineEnsemble — Rapport de projet' --metadata lang=fr)",
+      "Bash(timeout 300 libreoffice --headless --convert-to pdf --outdir . RAPPORT_PROJET.docx -env:UserInstallation=file:///tmp/lo_convert_profile4)",
+      "Bash(pdfinfo RAPPORT_PROJET.pdf)",
+      "Bash(awk '/Pages/{print \"Pages:\", $2}')"
+    ]
+  }
+}

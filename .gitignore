@@ -38,3 +38,11 @@ frontend/.env
 .idea/
 *.swp
 .DS_Store
+
+# --- AJOUT CRUCIAL : Docker & Base de données ---
+# Ignore les dossiers de données créés localement par PostgreSQL ou Docker
+postgres_data/
+pgdata/
+data/
+*.log
+.docker/
